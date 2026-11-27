@@ -1,0 +1,66 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jigs Photo Corner - Wedding Memories</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:#fdf6ef;color:#2b1a1a;padding-bottom:90px}
+.wrap{max-width:560px;margin:0 auto;padding:14px}
+.gear{position:fixed;top:12px;right:12px;z-index:50;width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.2);font-size:20px;cursor:pointer}
+.hero{background:#c58a8a;color:#fff;border-radius:28px;padding:22px;text-align:center}
+.hero h1{font-family:Georgia,serif;font-size:42px;margin:8px 0 0;line-height:1}
+.card{background:#fff;border-radius:22px;padding:16px;box-shadow:0 4px 16px rgba(0,0,0,.06);margin-top:14px}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:15px;font-size:16px;font-weight:800;cursor:pointer;margin-top:10px}
+.btn-rose{background:#c58a8a;color:#fff}.btn-dark{background:#111;color:#fff}.btn-light{background:#eee;color:#222}
+input{width:100%;padding:12px;border-radius:12px;border:1px solid #ddd;margin-top:8px}
+.small{font-size:13px;color:#777;line-height:1.6}
+#videoWrap{position:relative;background:#111;border-radius:16px;overflow:hidden;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;color:#fff}
+video{width:100%;height:100%;object-fit:cover;display:none}
+.frame-overlay{position:absolute;inset:0;pointer-events:none;border:14px solid var(--fc,#c58a8a);display:flex;flex-direction:column;justify-content:space-between}
+.frame-overlay div{text-align:center;background:rgba(255,255,255,.95);margin:10px;border-radius:10px;padding:6px;font-weight:800;color:#222}
+.frame-row{display:flex;gap:8px;overflow:auto;padding-bottom:6px}
+.frame-row button{flex:0 0 auto;border:2px solid #ddd;background:#fff;border-radius:12px;padding:10px 14px;cursor:pointer}
+.frame-row button.active{border-color:#c58a8a}
+.bottom{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #eee;display:flex;padding:10px 20px;gap:8px}
+.bottom button{flex:1;border:0;background:transparent;padding:8px;border-radius:14px;font-weight:700;color:#555}
+.bottom button.active{background:#fde8e8;color:#a33}
+</style></head><body>
+<button class="gear" onclick="askAdmin()">⚙️</button>
+<div class="wrap">
+<div id="cam">
+<div class="hero"><div style="font-size:12px;letter-spacing:3px">SELAMAT DATANG • TITA & JUNI</div><h1>Wedding<br>Memories</h1><div style="margin-top:10px">Tita & Juni • Sabtu, 14 Februari 2026 • Jakarta</div></div>
+<div class="card"><h3 style="margin:0">Kamera - Tamu</h3><p class="small">Langsung standby. Kalau Chrome minta izin, klik Allow sekali, setelah itu kamera ingat terus.</p>
+<label>Nama tamu (boleh kosong)</label><input id="guestName" placeholder="Nama tamu...">
+<label style="display:block;margin-top:10px">Pilih Frame</label><div class="frame-row" id="frameRow"></div>
+<div id="videoWrap" style="--fc:#c58a8a"><video id="video" autoplay playsinline muted></video><div id="placeholder" style="text-align:center;padding:20px"><div style="font-size:48px">📸</div><p id="camStatus">Menyiapkan kamera...</p><button class="btn btn-rose" onclick="startCam()">KETUK UNTUK NYALAKAN KAMERA</button></div><div class="frame-overlay"><div>Tita & Juni</div><div>Jigs Photo Corner</div></div></div>
+<button class="btn btn-dark" onclick="snap()">📸 JEPRET FOTO</button>
+<label for="nativeInput" class="btn btn-rose" style="text-align:center">📸 BUKA KAMERA HP (Kalau tombol atas gagal)</label>
+<input id="nativeInput" type="file" accept="image/*" capture="environment" hidden>
+<label for="galleryInput" class="btn btn-light" style="text-align:center">🖼️ Pilih dari Galeri HP</label>
+<input id="galleryInput" type="file" accept="image/*" hidden>
+<button class="btn btn-light" onclick="switchCam()">🔄 Ganti Kamera Depan / Belakang</button>
+<p class="small" id="status">Versi Cloudflare / GitHub Pages - Kamera bisa standby di sini, bukan di link Share Meta AI.</p>
+<div id="result"></div></div>
+<div id="gal" style="display:none"><div class="card"><h3 style="margin:0">Galeri <span id="count"></span></h3><div id="gallery" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div></div></div>
+<div id="adminPanel" style="display:none"><div class="card"><h3>Panel Admin</h3><p class="small">PIN 1234. Link Folder Google Drive Event:</p><input id="driveLink" placeholder="https://drive.google.com/drive/folders/..."><button class="btn btn-rose" onclick="saveDrive()">Simpan Link Drive</button><p class="small" id="driveInfo"></p><button class="btn btn-light" onclick="closeAdmin()">Keluar → Jadi Tamu</button></div></div>
+</div>
+<div class="bottom"><button onclick="showPage('cam')">📷<br>Kamera</button><button onclick="showPage('gal')">🖼️<br>Galeri</button><button onclick="showPage('adminPanel')">⚙️<br>Admin</button></div>
+<canvas id="canvas" hidden></canvas>
+<script>
+let stream=null,facing='user',current={name:'Strip',color:'#c58a8a'};
+const FRAMES=[{name:'Strip',color:'#c58a8a'},{name:'4R',color:'#e8dcc3'},{name:'Polaroid',color:'#fff'},{name:'Story',color:'#1a2a4a'}];
+const row=document.getElementById('frameRow');
+FRAMES.forEach((f,i)=>{let b=document.createElement('button');b.textContent=f.name;if(i==0)b.className='active';b.onclick=()=>{current=f;document.querySelectorAll('#frameRow button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById('videoWrap').style.setProperty('--fc',f.color);};row.appendChild(b);});
+async function startCam(){try{if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});const v=document.getElementById('video');v.srcObject=stream;v.style.display='block';document.getElementById('placeholder').style.display='none';document.getElementById('camStatus').textContent='Kamera aktif';}catch(e){document.getElementById('camStatus').textContent='Kamera browser ditolak. Pakai tombol BUKA KAMERA HP di bawah - itu kamera bawaan HP, pasti jalan.';}}
+function switchCam(){facing=facing==='user'?'environment':'user';startCam();}
+function handleFile(file){if(!file)return;const r=new FileReader();r.onload=()=>makeResult(r.result);r.readAsDataURL(file);}
+document.getElementById('nativeInput').addEventListener('change',e=>handleFile(e.target.files[0]));
+document.getElementById('galleryInput').addEventListener('change',e=>handleFile(e.target.files[0]));
+function makeResult(dataUrl){const d=document.getElementById('result');d.innerHTML='';let img=document.createElement('img');img.src=dataUrl;img.style.width='100%';img.style.borderRadius='12px';d.appendChild(img);let b=document.createElement('button');b.className='btn btn-rose';b.textContent='💾 Simpan ke Galeri';b.onclick=()=>{let arr=JSON.parse(localStorage.getItem('jigs_gallery')||'[]');arr.unshift({img:dataUrl,name:document.getElementById('guestName').value||'Tamu',frame:current.name,time:new Date().toLocaleString('id-ID')});localStorage.setItem('jigs_gallery',JSON.stringify(arr));render();document.getElementById('status').textContent='Tersimpan ✅';};d.appendChild(b);let g=document.createElement('button');g.className='btn btn-dark';g.textContent='☁️ Simpan ke Google Drive';g.onclick=()=>{let a=document.createElement('a');a.href=dataUrl;a.download='jigs-'+Date.now()+'.png';a.click();let link=localStorage.getItem('jigs_drive')||'https://drive.google.com';window.open(link,'_blank');document.getElementById('status').textContent='File ter-download. Di Drive: + Baru > Upload File > pilih foto tadi.';};d.appendChild(g);}
+function snap(){const v=document.getElementById('video');if(!v.srcObject){document.getElementById('status').textContent='Kamera browser belum aktif. Pakai BUKA KAMERA HP di bawah.';return;}const c=document.getElementById('canvas');c.width=v.videoWidth;c.height=v.videoHeight;const ctx=c.getContext('2d');if(facing==='user'){ctx.translate(c.width,0);ctx.scale(-1,1);}ctx.drawImage(v,0,0);ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=current.color;ctx.fillRect(0,0,c.width,28);ctx.fillRect(0,c.height-28,c.width,28);ctx.fillStyle='#fff';ctx.font='bold 20px Arial';ctx.textAlign='center';ctx.fillText('Tita & Juni',c.width/2,20);makeResult(c.toDataURL('image/png'));}
+function showPage(p){['cam','gal','adminPanel'].forEach(x=>document.getElementById(x).style.display=x==p?'block':'none');if(p=='gal')render();}
+function askAdmin(){let pin=prompt('PIN Admin (1234):');if(pin=='1234'){showPage('adminPanel');}else if(pin!==null){alert('PIN salah');}}
+function closeAdmin(){showPage('cam');}
+function saveDrive(){let v=document.getElementById('driveLink').value.trim();if(!v){alert('Paste link folder Drive dulu');return;}localStorage.setItem('jigs_drive',v);document.getElementById('driveInfo').textContent='Link Drive tersimpan ✅ Tamu akan diarahkan ke folder ini.';}
+function render(){let arr=JSON.parse(localStorage.getItem('jigs_gallery')||'[]');document.getElementById('count').textContent='('+arr.length+')';document.getElementById('gallery').innerHTML=arr.map((x,i)=>`<div><img src="${x.img}" style="width:100%;border-radius:12px"><p style="font-size:12px">${x.name} • ${x.frame}</p></div>`).join('')||'<p class="small">Belum ada foto.</p>';}
+document.getElementById('driveLink').value=localStorage.getItem('jigs_drive')||'';
+window.addEventListener('load',()=>{setTimeout(startCam,300);});
+render();
+</script></body></html>
